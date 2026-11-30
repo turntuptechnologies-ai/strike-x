@@ -7,7 +7,8 @@ import { Game } from '../game/engine';
 import { render } from '../game/render';
 import type { SaveData } from '../game/save';
 import type { RunStats, Settings, StageId } from '../game/types';
-import { LogoMark } from './parts';
+import { clipboardText, gameOverText, xIntentUrl } from '../game/share';
+import { CopyButton, LogoMark, XPostLink } from './parts';
 
 interface Props {
   stageId: StageId;
@@ -29,6 +30,7 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [over, setOver] = useState<RunStats | null>(null);
+  const [copied, setCopied] = useState('');
   const [bombs, setBombs] = useState(2);
   const [touch, setTouch] = useState(isTouchDevice);
   const settingsRef = useRef(save.settings);
@@ -255,6 +257,9 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
     gameRef.current?.setScan(false);
   };
 
+  const overText = (st: RunStats) =>
+    gameOverText({ stageNo: stage.no, stageName: stage.name, kills: st.kills, misclicks: st.misclicks, score: st.score });
+
   const continueGame = () => {
     if (game.continueGame()) setOver(null);
   };
@@ -363,6 +368,15 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
               <button type="button" className="btn center-text" onClick={() => go({ name: 'title' })}>
                 タイトルへ戻る
               </button>
+              <div className="row-gap">
+                <XPostLink href={xIntentUrl(overText(over))} />
+                <CopyButton text={clipboardText(overText(over))} onDone={setCopied} />
+              </div>
+              {copied && (
+                <p className="small muted" role="status">
+                  {copied}
+                </p>
+              )}
             </div>
             <p className="muted small">※ このゲームは広告を見なくてもコンティニューできます</p>
           </div>

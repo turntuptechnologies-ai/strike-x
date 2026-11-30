@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Go } from '../App';
 import { ENEMIES, STAGES, stageById } from '../game/config';
 import { accuracy, nextStage, titleFor } from '../game/rules';
-import { shareClipboardText, xIntentUrl } from '../game/share';
+import { clipboardText, shareText, xIntentUrl } from '../game/share';
+import { CopyButton, XPostLink } from './parts';
 import type { SaveData } from '../game/save';
 import type { AdKind, Rank, RunStats, StageId } from '../game/types';
 
@@ -39,16 +40,7 @@ export function Result({ stage, stats, rank, newBest, discovered, save, go, play
     { label: '最終画面占有率', value: `${stats.occupancy}%`, color: '#b6ff5c' },
   ];
 
-  const shareInput = { stageNo: st.no, stageName: st.name, rank, score: stats.score, misclicks: stats.misclicks, title };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareClipboardText(shareInput));
-      setShared('結果をコピーしました');
-    } catch {
-      setShared('コピーできませんでした');
-    }
-  };
+  const text = shareText({ stageNo: st.no, stageName: st.name, rank, score: stats.score, misclicks: stats.misclicks, title });
 
   return (
     <main className="screen result">
@@ -101,24 +93,13 @@ export function Result({ stage, stats, rank, newBest, discovered, save, go, play
             <button type="button" className="btn center-text grow" onClick={() => play(stage)}>
               リトライ
             </button>
-            <a className="btn center-text grow btn-x" href={xIntentUrl(shareInput)} target="_blank" rel="noopener noreferrer">
-              <svg className="x-logo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
-                />
-              </svg>
-              でポスト
-              <span className="visually-hidden">（新しいタブで開きます）</span>
-            </a>
+            <XPostLink href={xIntentUrl(text)} />
           </div>
           <div className="row-gap">
             <button type="button" className="btn center-text grow" onClick={() => go({ name: 'stages', focus: stage })}>
               ルートマップ
             </button>
-            <button type="button" className="btn center-text grow" onClick={copy}>
-              結果をコピー
-            </button>
+            <CopyButton text={clipboardText(text)} onDone={setShared} />
           </div>
           {shared && (
             <p className="small muted" role="status">
