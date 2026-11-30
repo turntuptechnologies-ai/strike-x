@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adParts, adTopLeft, createAd, hitTest, partCenter } from './ads';
+import type { Boss } from './ads';
 import { STAGES, stageById } from './config';
 import { Game } from './engine';
 import {
@@ -10,7 +11,7 @@ import {
   rankFor,
   strikeScore,
 } from './rules';
-import { emptySave, parseSave, recordClear } from './save';
+import { emptySave, parseSave, progressCleared, recordClear } from './save';
 import type { AdKind } from './types';
 
 function seeded(seed = 1) {
@@ -21,8 +22,12 @@ function seeded(seed = 1) {
   };
 }
 
-function newGame(stage = 's1' as const) {
-  const g = new Game(stageById(stage), { rand: seeded(), known: ['tiny', 'flee', 'fakeClose', 'countdown', 'cookie', 'overlay', 'track'] });
+function newGame(stage = 's1' as const, difficulty: 'normal' | 'hard' = 'normal') {
+  const g = new Game(stageById(stage), {
+    rand: seeded(),
+    difficulty,
+    known: ['tiny', 'flee', 'fakeClose', 'countdown', 'cookie', 'overlay', 'track'],
+  });
   g.resize(1280, 720);
   // イントロを飛ばす
   for (let i = 0; i < 60; i++) g.update(0.05);
@@ -253,10 +258,88 @@ describe('Game', () => {
   });
 });
 
+describe('HARD', () => {
+  it('NORMAL には偽の×が無く、HARD の広告には偽の×が混ざる', () => {
+    const n = newGame('s1', 'normal');
+    expect(adParts(arrive(n, 'fakeClose')).some((p) => p.decoy)).toBe(false);
+    const h = newGame('s1', 'hard');
+    for (const k of ['tiny', 'fakeClose', 'track'] as AdKind[]) {
+      const decoy = adParts(arrive(h, k)).find((p) => p.decoy);
+      expect(decoy?.role).toBe('fake');
+    }
+  });
+
+  it('偽の×を撃つと −1000・占有率+20%・子広告4体', () => {
+    const g = newGame('s1', 'hard');
+    g.score = 3000;
+    const ad = arrive(g, 'fakeClose');
+    const decoy = adParts(ad).find((p) => p.decoy)!;
+    const p = partCenter(ad, decoy, g.unit);
+    g.fire(p.x, p.y);
+    expect(g.misclicks).toBe(1);
+    expect(g.score).toBe(2000);
+    expect(g.occupancy).toBe(20);
+    expect(g.ads.length).toBe(5);
+  });
+
+  it('本物の×を撃つとスコア1.5倍、ボム1個・コンティニュー1回から', () => {
+    const g = newGame('s1', 'hard');
+    expect(g.bombs).toBe(1);
+    expect(g.continues).toBe(1);
+    arrive(g, 'tiny');
+    const p = centerOf(g, 'tiny', 'real');
+    g.fire(p.x, p.y);
+    expect(g.score).toBe(150);
+  });
+
+  it('ボスの本物の×は NORMAL ではフェーズごとに固定、HARD では毎回ランダム（直前と別の場所）', () => {
+    // ×を撃たずに放置すると、×が隠れてカウントダウンからやり直す。そのたびに場所を記録する
+    const spots = (difficulty: 'normal' | 'hard') => {
+      const g = newGame('s1', difficulty);
+      g.phaseTime = g.stage.duration;
+      g.update(0.01);
+      const seen: number[] = [];
+      let prev = '';
+      for (let i = 0; i < 6000 && seen.length < 12; i++) {
+        const b = g.boss as Boss;
+        if (b.state === 'countdown' && prev !== 'countdown') seen.push(b.spot);
+        prev = b.state;
+        g.occupancy = 0;
+        g.ads = [];
+        g.update(0.05);
+      }
+      return seen;
+    };
+    expect(spots('normal').every((s) => s === 0)).toBe(true);
+    const hard = spots('hard');
+    expect(hard.length).toBeGreaterThan(5);
+    expect(new Set(hard).size).toBeGreaterThan(1);
+    for (let i = 1; i < hard.length; i++) expect(hard[i]).not.toBe(hard[i - 1]);
+  });
+});
+
 describe('save', () => {
   it('壊れたデータは初期値に戻す', () => {
     expect(parseSave('{oops')).toEqual(emptySave());
     expect(parseSave(JSON.stringify({ v: 2 }))).toEqual(emptySave());
+  });
+
+  it('HARD の記録は NORMAL と分かれ、ルート解放には両方の良い方を使う', () => {
+    const d = recordClear(emptySave(), 's1', 'S', 9000, [], 'hard');
+    expect(d.cleared.s1).toBeUndefined();
+    expect(d.hard.cleared.s1).toBe('S');
+    expect(d.hard.best.s1).toBe(9000);
+    const p = progressCleared(recordClear(d, 's1', 'C', 100, []));
+    expect(p.s1).toBe('S');
+    expect(isUnlocked('s2b', p)).toBe(true);
+  });
+
+  it('HARD 導入前のセーブデータも読める', () => {
+    const old = JSON.stringify({ v: 1, cleared: { s1: 'A' }, best: { s1: 5000 }, dex: ['tiny'], settings: {} });
+    const d = parseSave(old);
+    expect(d.cleared.s1).toBe('A');
+    expect(d.hard).toEqual({ cleared: {}, best: {} });
+    expect(d.difficulty).toBe('normal');
   });
 
   it('クリア記録は良い方のランク・高い方のスコアを残す', () => {

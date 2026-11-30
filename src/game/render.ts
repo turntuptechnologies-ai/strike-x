@@ -11,7 +11,7 @@ import {
   bossParts,
   bossRealX,
   bossTopLeft,
-  BOSS_COUNTDOWN,
+  decoyRect,
 } from './ads';
 import { type Game, SCAN_MAX } from './engine';
 import { comboMultiplier } from './rules';
@@ -206,7 +206,26 @@ function drawAd(ctx: CanvasRenderingContext2D, g: Game, ad: Ad): void {
     default:
       break;
   }
+  const d = decoyRect(ad);
+  if (d) drawDecoy(ctx, d);
   ctx.restore();
+}
+
+/** 広告画像に描かれた偽の×：本物より大きく、丸い背景で「いかにも閉じるボタン」に見せる */
+function drawDecoy(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }): void {
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  ctx.save();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#000000aa';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r.w / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffffcc';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+  glyphX(ctx, cx, cy, r.w * 0.42, '#ffffff', 2);
 }
 
 function noShadow(ctx: CanvasRenderingContext2D): void {
@@ -513,7 +532,7 @@ function drawBoss(ctx: CanvasRenderingContext2D, g: Game, b: Boss): void {
     ctx.stroke();
     ctx.strokeStyle = '#9a9a9a';
     ctx.beginPath();
-    ctx.arc(cx, cy, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, b.timer / BOSS_COUNTDOWN[b.phase]));
+    ctx.arc(cx, cy, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, b.timer / g.mod.bossCountdown[b.phase]));
     ctx.stroke();
     ctx.fillStyle = '#777';
     ctx.font = font(14, AD_FONT);
@@ -796,6 +815,13 @@ function drawHud(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.fillStyle = '#c9d3ff';
     ctx.font = font(15 * k);
     ctx.fillText(`STAGE ${g.stage.no}　${g.stage.name}`, g.W / 2, 22 * k);
+  }
+  if (g.difficulty === 'hard') {
+    ctx.textAlign = g.portrait ? 'left' : 'center';
+    ctx.font = font(11 * k, PIX);
+    ctx.fillStyle = C.damage;
+    if (g.portrait) ctx.fillText('HARD', pad + 64 * k, 20 * k);
+    else ctx.fillText('HARD', g.W / 2, g.boss ? 76 * k : 46 * k);
   }
 
   // ボスのHP

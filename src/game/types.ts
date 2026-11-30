@@ -1,6 +1,7 @@
 export type AdKind = 'tiny' | 'flee' | 'fakeClose' | 'countdown' | 'cookie' | 'overlay' | 'track';
 export type StageId = 's1' | 's2a' | 's2b' | 's3' | 's4';
 export type Rank = 'S' | 'A' | 'B' | 'C';
+export type Difficulty = 'normal' | 'hard';
 
 export interface Rect {
   x: number;
@@ -17,6 +18,8 @@ export interface Part {
   rect: Rect;
   /** スキャナーで見えるラベル */
   tag?: string;
+  /** 広告画像に描かれた偽の×（丸い背景付きで描く） */
+  decoy?: boolean;
 }
 
 export interface SpawnRule {

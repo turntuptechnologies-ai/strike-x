@@ -82,6 +82,25 @@ export function HowTo({ go }: { go: Go }) {
           </div>
         </section>
         <section className="table">
+          <h2 className="damage-c">HARD モード</h2>
+          <div className="row-between">
+            <span>広告</span>
+            <span className="muted">出る間隔が短く数も多い。逃げる×・追ってくるバナーも速い</span>
+          </div>
+          <div className="row-between">
+            <span>偽の×</span>
+            <span className="muted">丸い背景付きの目立つ×は広告画像の一部。撃つと誤クリック</span>
+          </div>
+          <div className="row-between">
+            <span>ボス</span>
+            <span className="muted">本物の×が4隅のどこかにランダムに出て、すぐ隠れる</span>
+          </div>
+          <div className="row-between">
+            <span>代償と報酬</span>
+            <span className="muted">誤クリック −1000・占有率 +20%。ボム1個・コンティニュー1回。スコア1.5倍</span>
+          </div>
+        </section>
+        <section className="table">
           <h2 className="score-c">操作</h2>
           <div className="row-between">
             <span>PC</span>

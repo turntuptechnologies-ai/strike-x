@@ -31,6 +31,8 @@ export interface Ad {
   /** オーバーレイの×の位置（デザインpx） */
   fx: number;
   fy: number;
+  /** 偽の×（丸い背景付き）を持つ */
+  decoy: boolean;
 }
 
 export interface Hit {
@@ -81,6 +83,9 @@ export interface SpawnOpts {
   fieldW?: number;
   fieldH?: number;
   rand?: () => number;
+  /** カウントダウン広告の無敵時間 */
+  countdown?: number;
+  decoy?: boolean;
 }
 
 export function createAd(o: SpawnOpts): Ad {
@@ -104,7 +109,7 @@ export function createAd(o: SpawnOpts): Ad {
     approach: o.approach,
     age: 0,
     xShownAt: null,
-    countdown: o.kind === 'countdown' ? COUNTDOWN_SECONDS : 0,
+    countdown: o.kind === 'countdown' ? (o.countdown ?? COUNTDOWN_SECONDS) : 0,
     corner: Math.floor(rand() * 4),
     warpTimer: 1.5,
     warpCd: 0,
@@ -113,6 +118,7 @@ export function createAd(o: SpawnOpts): Ad {
     flat,
     fx: 0,
     fy: 0,
+    decoy: !flat && (o.decoy ?? false) && DECOY_KINDS.includes(o.kind),
   };
   if (flat) {
     const corners: [number, number][] = [
@@ -154,7 +160,35 @@ export function fleeCorner(ad: Ad, corner: number): Rect {
 }
 
 /** 広告を構成する部品。描画と当たり判定の両方がこれを使う（デザインpx・左上原点） */
+const DECOY_KINDS: AdKind[] = ['tiny', 'fakeClose', 'countdown', 'track'];
+
+/** 偽の×の位置（デザインpx）。本物の×の近くに、目立つ丸い×を置く */
+export function decoyRect(ad: Ad): Rect | null {
+  if (!ad.decoy) return null;
+  const { w, h } = ad;
+  switch (ad.kind) {
+    case 'tiny':
+      return { x: w - 26, y: h - 24, w: 20, h: 20 };
+    case 'fakeClose':
+      return { x: w - 32, y: 6, w: 24, h: 24 };
+    case 'countdown':
+      // 左下（タイトル文字や「詳しくはこちら」と重ならない場所）
+      return ad.countdown > 0 ? null : { x: 12, y: ad.h - 40, w: 24, h: 24 };
+    case 'track':
+      return { x: w - 64, y: h / 2 - 11, w: 22, h: 22 };
+    default:
+      return null;
+  }
+}
+
 export function adParts(ad: Ad): Part[] {
+  const parts = baseParts(ad);
+  const d = decoyRect(ad);
+  if (d) parts.unshift({ role: 'fake', rect: d, tag: '偽：画像の×', decoy: true });
+  return parts;
+}
+
+function baseParts(ad: Ad): Part[] {
   const { w, h } = ad;
   const body: Part = { role: 'body', rect: { x: 0, y: 0, w, h } };
   switch (ad.kind) {
@@ -250,6 +284,8 @@ export interface Boss {
   zoom: number;
   enter: number;
   xShownAt: number | null;
+  /** 本物の×の出る場所（BOSS_SPOTS の添字） */
+  spot: number;
 }
 
 export const BOSS_W = 1040;
@@ -273,6 +309,7 @@ export function createBoss(def: BossDef, x: number, y: number): Boss {
     zoom: 1,
     enter: 0,
     xShownAt: null,
+    spot: 0,
   };
 }
 
@@ -286,13 +323,17 @@ export function bossTopLeft(b: Boss, unit: number): { left: number; top: number;
 }
 
 /** フェーズごとに本物の×の場所が変わる */
+/** 本物の×が出る場所：右上・左下・右下・左上 */
+export const BOSS_SPOTS = 4;
+
 export function bossRealX(b: Boss): Rect {
   const spots: Rect[] = [
     { x: b.w - 44, y: 10, w: 34, h: 34 },
     { x: 14, y: b.h - 48, w: 34, h: 34 },
     { x: b.w - 44, y: b.h - 48, w: 34, h: 34 },
+    { x: 14, y: 10, w: 34, h: 34 },
   ];
-  return spots[b.phase % spots.length];
+  return spots[b.spot % spots.length];
 }
 
 export function bossParts(b: Boss): Part[] {
