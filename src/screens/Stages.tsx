@@ -1,26 +1,31 @@
 import { useState } from 'react';
-import type { Go } from '../App';
-import { ENEMIES, ROUTES, STAGES, stageById } from '../game/config';
+import type { Go, PlayFn } from '../App';
+import { DIFFICULTY, ENEMIES, ROUTES, STAGES, stageById } from '../game/config';
 import { isUnlocked } from '../game/rules';
-import type { SaveData } from '../game/save';
-import type { StageId } from '../game/types';
+import { type SaveData, progressCleared, records } from '../game/save';
+import type { Difficulty, StageId } from '../game/types';
 import { ScreenHeader, Stars } from './parts';
 
 interface Props {
   save: SaveData;
   go: Go;
-  play: (s: StageId) => void;
+  play: PlayFn;
   focus?: StageId;
+  onDifficulty: (d: Difficulty) => void;
 }
 
 const MAP_W = 900;
 const MAP_H = 640;
 
-export function Stages({ save, go, play, focus }: Props) {
-  const firstOpen = STAGES.find((s) => isUnlocked(s.id, save.cleared) && save.cleared[s.id] === undefined)?.id ?? 's1';
+export function Stages({ save, go, play, focus, onDifficulty }: Props) {
+  const progress = progressCleared(save);
+  const difficulty = save.difficulty;
+  const hard = difficulty === 'hard';
+  const rec = records(save, difficulty);
+  const firstOpen = STAGES.find((s) => isUnlocked(s.id, progress) && progress[s.id] === undefined)?.id ?? 's1';
   const [sel, setSel] = useState<StageId>(focus ?? firstOpen);
   const st = stageById(sel);
-  const open = isUnlocked(sel, save.cleared);
+  const open = isUnlocked(sel, progress);
   const kinds = [...new Set(st.pool.map((p) => p.kind))];
 
   return (
@@ -32,7 +37,7 @@ export function Stages({ save, go, play, focus }: Props) {
             {ROUTES.map(([a, b]) => {
               const A = stageById(a).map;
               const B = stageById(b).map;
-              const lit = save.cleared[a] !== undefined && isUnlocked(b, save.cleared);
+              const lit = progress[a] !== undefined && isUnlocked(b, progress);
               return (
                 <line
                   key={`${a}-${b}`}
@@ -48,8 +53,8 @@ export function Stages({ save, go, play, focus }: Props) {
             })}
           </svg>
           {STAGES.map((s) => {
-            const cleared = save.cleared[s.id];
-            const unlocked = isUnlocked(s.id, save.cleared);
+            const cleared = rec.cleared[s.id];
+            const unlocked = isUnlocked(s.id, progress);
             const state = s.id === sel ? 'sel' : cleared ? 'done' : unlocked ? 'open' : 'off';
             return (
               <button
@@ -71,6 +76,20 @@ export function Stages({ save, go, play, focus }: Props) {
         </div>
 
         <aside className="stage-panel" aria-live="polite">
+          <div className="difficulty" role="group" aria-label="難易度">
+            {(['normal', 'hard'] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                className={`difficulty-btn is-${d}`}
+                aria-pressed={difficulty === d}
+                onClick={() => onDifficulty(d)}
+              >
+                {DIFFICULTY[d].label}
+              </button>
+            ))}
+          </div>
+          {hard && <p className="hard-note">敵が速く多い・偽の×が混ざる・ミスの代償が倍。スコアは1.5倍</p>}
           <div className="pix fake-c small">STAGE {st.no}</div>
           <h2 className="stage-name">{st.name}</h2>
           <p className="stage-desc">{st.desc}</p>
@@ -92,11 +111,15 @@ export function Stages({ save, go, play, focus }: Props) {
           </div>
           <div className="row-between">
             <span>ベストスコア</span>
-            <span className="pix small muted">{save.best[st.id] !== undefined ? String(save.best[st.id]).padStart(7, '0') : '-------'}</span>
+            <span className="pix small muted">{rec.best[st.id] !== undefined ? String(rec.best[st.id]).padStart(7, '0') : '-------'}</span>
           </div>
           {open ? (
-            <button type="button" className="btn primary center-text stage-go" onClick={() => play(st.id)}>
-              出撃 ▶
+            <button
+              type="button"
+              className={`btn primary center-text stage-go ${hard ? 'is-hard' : ''}`}
+              onClick={() => play(st.id, difficulty)}
+            >
+              {hard ? 'HARD で出撃 ▶' : '出撃 ▶'}
             </button>
           ) : (
             <p className="stage-locked">{st.unlockText}で解放</p>

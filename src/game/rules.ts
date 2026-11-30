@@ -16,8 +16,8 @@ export function strikeScore(combo: number, just: boolean): number {
   return Math.round(100 * comboMultiplier(combo)) + (just ? JUST_BONUS : 0);
 }
 
-export function applyPenalty(score: number): number {
-  return Math.max(0, score - PENALTY_SCORE);
+export function applyPenalty(score: number, amount = PENALTY_SCORE): number {
+  return Math.max(0, score - amount);
 }
 
 export function accuracy(stats: Pick<RunStats, 'shots' | 'hits'>): number {
@@ -88,9 +88,9 @@ export function nextStage(current: StageId, cleared: Cleared): StageId | null {
   return after.find((id) => isUnlocked(id, cleared)) ?? null;
 }
 
-export function bombsAfterCombo(bombs: number, prevCombo: number, combo: number): number {
-  // 20コンボごとにボムを1つ補充
-  if (Math.floor(combo / 20) > Math.floor(prevCombo / 20)) return Math.min(MAX_BOMBS, bombs + 1);
+export function bombsAfterCombo(bombs: number, prevCombo: number, combo: number, every = 20): number {
+  // every コンボごとにボムを1つ補充
+  if (Math.floor(combo / every) > Math.floor(prevCombo / every)) return Math.min(MAX_BOMBS, bombs + 1);
   return bombs;
 }
 

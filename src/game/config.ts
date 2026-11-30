@@ -1,4 +1,4 @@
-import type { AdKind, BossDef, StageDef, StageId } from './types';
+import type { AdKind, BossDef, Difficulty, StageDef, StageId } from './types';
 
 export interface EnemyInfo {
   no: string;
@@ -235,3 +235,104 @@ export function stageById(id: StageId): StageDef {
 
 /** 図鑑の全項目（ザコ7種＋ボス5体） */
 export const DEX_TOTAL = ENEMY_ORDER.length + STAGES.length;
+
+/** 難易度ごとの調整値。エンジンはここから値を読む */
+export interface DifficultyMod {
+  label: string;
+  /** 出現間隔の倍率 */
+  interval: number;
+  maxAdsBonus: number;
+  /** 接近にかかる時間の倍率（小さいほど速い） */
+  approach: number;
+  penaltyScore: number;
+  penaltyOccupancy: number;
+  childrenFake: number;
+  childrenBody: number;
+  /** 画面占有率の上がり方の倍率 */
+  occupancyRate: number;
+  tolerance: number;
+  touchTolerance: number;
+  justWindow: number;
+  countdown: number;
+  warpEvery: number;
+  warpCooldown: number;
+  trackSpeed: number;
+  bombs: number;
+  bombEvery: number;
+  scanDrain: number;
+  scanRegen: number;
+  bossCountdown: [number, number, number];
+  /** PHASE 1・2 で×が出ている時間 */
+  bossOpen: number;
+  /** PHASE 3（HARD は全フェーズ）で×が出ている時間 */
+  bossLunge: number;
+  bossLungeAll: boolean;
+  bossRandomX: boolean;
+  continues: number;
+  scoreMult: number;
+  /** 偽の×を混ぜる */
+  decoys: boolean;
+}
+
+export const DIFFICULTY: Record<Difficulty, DifficultyMod> = {
+  normal: {
+    label: 'NORMAL',
+    interval: 1,
+    maxAdsBonus: 0,
+    approach: 1,
+    penaltyScore: 500,
+    penaltyOccupancy: 15,
+    childrenFake: 3,
+    childrenBody: 1,
+    occupancyRate: 1,
+    tolerance: 7,
+    touchTolerance: 14,
+    justWindow: 0.4,
+    countdown: 3.5,
+    warpEvery: 1.6,
+    warpCooldown: 0.55,
+    trackSpeed: 120,
+    bombs: 2,
+    bombEvery: 20,
+    scanDrain: 32,
+    scanRegen: 14,
+    bossCountdown: [3, 2.6, 2.2],
+    bossOpen: 4.5,
+    bossLunge: 2.6,
+    bossLungeAll: false,
+    bossRandomX: false,
+    continues: 2,
+    scoreMult: 1,
+    decoys: false,
+  },
+  hard: {
+    label: 'HARD',
+    interval: 0.62,
+    maxAdsBonus: 2,
+    approach: 0.7,
+    penaltyScore: 1000,
+    penaltyOccupancy: 20,
+    childrenFake: 4,
+    childrenBody: 2,
+    occupancyRate: 1.4,
+    tolerance: 4,
+    touchTolerance: 10,
+    justWindow: 0.25,
+    countdown: 2.5,
+    warpEvery: 1.0,
+    warpCooldown: 0.3,
+    trackSpeed: 190,
+    bombs: 1,
+    bombEvery: 30,
+    scanDrain: 45,
+    scanRegen: 10,
+    bossCountdown: [2.2, 1.8, 1.5],
+    bossOpen: 2.2,
+    bossLunge: 1.6,
+    bossLungeAll: true,
+    bossRandomX: true,
+    continues: 1,
+    scoreMult: 1.5,
+    decoys: true,
+  },
+};

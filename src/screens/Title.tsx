@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Go } from '../App';
+import type { Go, PlayFn } from '../App';
 import { play as sfx } from '../game/audio';
 import { type SaveData, hiScore } from '../game/save';
-import type { StageId } from '../game/types';
 import { Backdrop } from './parts';
 
 interface Props {
   save: SaveData;
   go: Go;
-  play: (s: StageId) => void;
+  play: PlayFn;
 }
 
 type Seq = 'idle' | 'lock' | 'hit' | 'closed';

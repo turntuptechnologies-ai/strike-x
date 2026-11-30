@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { Go } from '../App';
+import type { Go, PlayFn } from '../App';
 import { ENEMIES, STAGES, stageById } from '../game/config';
 import { accuracy, nextStage, titleFor } from '../game/rules';
 import { clipboardText, shareText, xIntentUrl } from '../game/share';
 import { CopyButton, XPostLink } from './parts';
-import type { SaveData } from '../game/save';
-import type { AdKind, Rank, RunStats, StageId } from '../game/types';
+import { type SaveData, progressCleared } from '../game/save';
+import type { AdKind, Difficulty, Rank, RunStats, StageId } from '../game/types';
 
 interface Props {
   stage: StageId;
@@ -13,9 +13,10 @@ interface Props {
   rank: Rank;
   newBest: boolean;
   discovered: string[];
+  difficulty: Difficulty;
   save: SaveData;
   go: Go;
-  play: (s: StageId) => void;
+  play: PlayFn;
 }
 
 function discoveredName(key: string): string {
@@ -27,10 +28,11 @@ function discoveredName(key: string): string {
   return s ? `BOSS ${s.boss.name}` : key;
 }
 
-export function Result({ stage, stats, rank, newBest, discovered, save, go, play }: Props) {
+export function Result({ stage, stats, rank, newBest, discovered, difficulty, save, go, play }: Props) {
+  const hard = difficulty === 'hard';
   const st = stageById(stage);
   const { title, note } = titleFor(rank, stats);
-  const next = nextStage(stage, save.cleared);
+  const next = nextStage(stage, progressCleared(save));
   const [shared, setShared] = useState('');
   const rows = [
     { label: '撃墜した広告', value: String(stats.kills), color: '#ffffff' },
@@ -40,13 +42,14 @@ export function Result({ stage, stats, rank, newBest, discovered, save, go, play
     { label: '最終画面占有率', value: `${stats.occupancy}%`, color: '#b6ff5c' },
   ];
 
-  const text = shareText({ stageNo: st.no, stageName: st.name, rank, score: stats.score, misclicks: stats.misclicks, title });
+  const text = shareText({ stageNo: st.no, stageName: st.name, rank, score: stats.score, misclicks: stats.misclicks, title, hard });
 
   return (
     <main className="screen result">
       <div className="result-main">
         <p className="result-stage">
           STAGE {st.no}　{st.name}
+          {hard && <span className="badge badge-hard">HARD</span>}
         </p>
         <h1 className="pix result-title">STAGE CLEAR</h1>
         <div className="result-rows">
@@ -81,7 +84,7 @@ export function Result({ stage, stats, rank, newBest, discovered, save, go, play
         )}
         <div className="stack result-actions">
           {next ? (
-            <button type="button" className="btn primary center-text" autoFocus onClick={() => play(next)}>
+            <button type="button" className="btn primary center-text" autoFocus onClick={() => play(next, difficulty)}>
               次のステージへ ▶
             </button>
           ) : (
@@ -90,7 +93,7 @@ export function Result({ stage, stats, rank, newBest, discovered, save, go, play
             </button>
           )}
           <div className="row-gap">
-            <button type="button" className="btn center-text grow" onClick={() => play(stage)}>
+            <button type="button" className="btn center-text grow" onClick={() => play(stage, difficulty)}>
               リトライ
             </button>
             <XPostLink href={xIntentUrl(text)} />

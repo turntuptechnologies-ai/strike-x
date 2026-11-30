@@ -33,6 +33,12 @@ describe('share', () => {
     }
   });
 
+  it('HARD のときは本文に【HARD】が入る', () => {
+    expect(shareText({ ...clear, hard: true })).toContain('レシピサイト渓谷【HARD】');
+    expect(gameOverText({ ...over, hard: true })).toContain('まとめブログ雲海【HARD】');
+    expect(shareText(clear)).not.toContain('HARD');
+  });
+
   it('コピー用の文面にはハッシュタグと URL も入る', () => {
     const c = clipboardText(gameOverText(over));
     expect(c).toContain('#STRIKEX');

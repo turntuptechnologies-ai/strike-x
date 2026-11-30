@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { setMuted } from './game/audio';
 import { rankFor } from './game/rules';
-import { type SaveData, loadSave, mergeDex, recordClear, writeSave } from './game/save';
-import type { Rank, RunStats, Settings, StageId } from './game/types';
+import { type SaveData, loadSave, mergeDex, recordClear, records, writeSave } from './game/save';
+import type { Difficulty, Rank, RunStats, Settings, StageId } from './game/types';
 import { Dex } from './screens/Dex';
 import { HowTo } from './screens/HowTo';
 import { Play } from './screens/Play';
@@ -17,10 +17,11 @@ export type Screen =
   | { name: 'howto' }
   | { name: 'dex' }
   | { name: 'ranking' }
-  | { name: 'play'; stage: StageId; key: number }
-  | { name: 'result'; stage: StageId; stats: RunStats; rank: Rank; newBest: boolean; discovered: string[] };
+  | { name: 'play'; stage: StageId; key: number; difficulty: Difficulty }
+  | { name: 'result'; stage: StageId; stats: RunStats; rank: Rank; newBest: boolean; discovered: string[]; difficulty: Difficulty };
 
 export type Go = (s: Screen) => void;
+export type PlayFn = (s: StageId, difficulty?: Difficulty) => void;
 
 export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
@@ -34,18 +35,23 @@ export default function App() {
 
   const go: Go = useCallback((s) => setScreen(s), []);
 
-  const play = useCallback((stage: StageId) => setScreen({ name: 'play', stage, key: Date.now() }), []);
+  const play: PlayFn = useCallback(
+    (stage, difficulty) => setScreen({ name: 'play', stage, key: Date.now(), difficulty: difficulty ?? save.difficulty }),
+    [save.difficulty],
+  );
+
+  const setDifficulty = useCallback((difficulty: Difficulty) => setSave((d) => ({ ...d, difficulty })), []);
 
   const onSettings = useCallback((settings: Settings) => setSave((d) => ({ ...d, settings })), []);
 
   const onClear = useCallback(
-    (stage: StageId, stats: RunStats) => {
+    (stage: StageId, stats: RunStats, difficulty: Difficulty) => {
       const rank = rankFor(stats);
-      const newBest = stats.score > (save.best[stage] ?? 0);
-      setSave((d) => recordClear(d, stage, rank, stats.score, stats.discovered));
-      setScreen({ name: 'result', stage, stats, rank, newBest, discovered: stats.discovered });
+      const newBest = stats.score > (records(save, difficulty).best[stage] ?? 0);
+      setSave((d) => recordClear(d, stage, rank, stats.score, stats.discovered, difficulty));
+      setScreen({ name: 'result', stage, stats, rank, newBest, discovered: stats.discovered, difficulty });
     },
-    [save.best],
+    [save],
   );
 
   const onDiscover = useCallback((found: string[]) => {
@@ -56,7 +62,7 @@ export default function App() {
     case 'title':
       return <Title save={save} go={go} play={play} />;
     case 'stages':
-      return <Stages save={save} go={go} play={play} focus={screen.focus} />;
+      return <Stages save={save} go={go} play={play} focus={screen.focus} onDifficulty={setDifficulty} />;
     case 'howto':
       return <HowTo go={go} />;
     case 'dex':
@@ -68,10 +74,11 @@ export default function App() {
         <Play
           key={screen.key}
           stageId={screen.stage}
+          difficulty={screen.difficulty}
           save={save}
           go={go}
-          retry={() => play(screen.stage)}
-          onClear={(stats) => onClear(screen.stage, stats)}
+          retry={() => play(screen.stage, screen.difficulty)}
+          onClear={(stats) => onClear(screen.stage, stats, screen.difficulty)}
           onDiscover={onDiscover}
           onSettings={onSettings}
         />

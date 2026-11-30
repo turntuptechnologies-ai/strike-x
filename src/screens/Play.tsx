@@ -6,12 +6,13 @@ import { adParts, bossRealX, bossTopLeft, partCenter } from '../game/ads';
 import { Game } from '../game/engine';
 import { render } from '../game/render';
 import type { SaveData } from '../game/save';
-import type { RunStats, Settings, StageId } from '../game/types';
+import type { Difficulty, RunStats, Settings, StageId } from '../game/types';
 import { clipboardText, gameOverText, xIntentUrl } from '../game/share';
 import { CopyButton, LogoMark, XPostLink } from './parts';
 
 interface Props {
   stageId: StageId;
+  difficulty: Difficulty;
   save: SaveData;
   go: Go;
   retry: () => void;
@@ -24,7 +25,7 @@ const isTouchDevice = () =>
   typeof window !== 'undefined' &&
   (window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches));
 
-export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings }: Props) {
+export function Play({ stageId, difficulty, save, go, retry, onClear, onDiscover, onSettings }: Props) {
   const stage = stageById(stageId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(false);
@@ -43,6 +44,7 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
   const [game] = useState(
     () =>
       new Game(stage, {
+      difficulty,
       touch,
       known: save.dex,
       hooks: {
@@ -258,7 +260,14 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
   };
 
   const overText = (st: RunStats) =>
-    gameOverText({ stageNo: stage.no, stageName: stage.name, kills: st.kills, misclicks: st.misclicks, score: st.score });
+    gameOverText({
+      stageNo: stage.no,
+      stageName: stage.name,
+      kills: st.kills,
+      misclicks: st.misclicks,
+      score: st.score,
+      hard: difficulty === 'hard',
+    });
 
   const continueGame = () => {
     if (game.continueGame()) setOver(null);
@@ -352,7 +361,10 @@ export function Play({ stageId, save, go, retry, onClear, onDiscover, onSettings
             </h2>
             <p className="gameover-sub">画面が広告で埋め尽くされました</p>
             <div className="gameover-stats">
-              <span>STAGE {stage.no}</span>
+              <span>
+                STAGE {stage.no}
+                {difficulty === 'hard' && ' HARD'}
+              </span>
               <span>撃墜 {over.kills}</span>
               <span>誤クリック {over.misclicks}</span>
             </div>

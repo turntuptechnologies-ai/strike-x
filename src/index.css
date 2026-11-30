@@ -159,6 +159,48 @@ p {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+.difficulty {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 2px solid var(--line);
+}
+.difficulty-btn {
+  min-height: 44px;
+  background: transparent;
+  border: none;
+  color: var(--sub);
+  font-family: var(--pix);
+  font-size: 12px;
+}
+.difficulty-btn[aria-pressed='true'].is-normal {
+  background: var(--real);
+  color: var(--space);
+}
+.difficulty-btn[aria-pressed='true'].is-hard {
+  background: var(--damage);
+  color: #1a0006;
+}
+.hard-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #ffd0d8;
+}
+.btn.primary.is-hard {
+  background: var(--damage);
+  border-color: var(--damage);
+  color: #1a0006;
+}
+.btn.primary.is-hard:hover {
+  background: #ff8fa3;
+}
+.badge-hard {
+  background: var(--damage);
+  color: #1a0006;
+  letter-spacing: 0;
+}
+.rank-wrap {
+  overflow-x: auto;
+}
 .btn:disabled {
   opacity: 0.4;
 }
@@ -807,6 +849,13 @@ p {
 .rank-table thead th {
   color: var(--sub);
   font-size: 13px;
+}
+.rank-table thead th.center {
+  text-align: center;
+  color: var(--text);
+}
+.rank-table thead th.center.damage-c {
+  color: var(--damage);
 }
 .rank-table .num {
   text-align: right;

@@ -1,8 +1,7 @@
 import {
   type Ad,
   type Boss,
-  BOSS_COUNTDOWN,
-  BOSS_LUNGE_WINDOW,
+  BOSS_SPOTS,
   adArea,
   adParts,
   adTopLeft,
@@ -15,16 +14,14 @@ import {
   hitTest,
   partCenter,
 } from './ads';
-import { ENEMIES } from './config';
+import { DIFFICULTY, type DifficultyMod, ENEMIES } from './config';
 import {
-  JUST_WINDOW,
-  PENALTY_OCCUPANCY,
   applyPenalty,
   bombsAfterCombo,
   clamp,
   strikeScore,
 } from './rules';
-import type { AdKind, RunStats, StageDef } from './types';
+import type { AdKind, Difficulty, RunStats, StageDef } from './types';
 
 export type Phase = 'intro' | 'waves' | 'boss' | 'clear' | 'over';
 export type Sfx = 'shoot' | 'strike' | 'just' | 'step' | 'guard' | 'penalty' | 'bomb' | 'warning' | 'bossHit' | 'clear' | 'over' | 'spawn';
@@ -78,15 +75,16 @@ export interface GameOptions {
   known?: Iterable<string>;
   rand?: () => number;
   hooks?: GameHooks;
+  difficulty?: Difficulty;
 }
 
 export const SCAN_MAX = 100;
-const SCAN_DRAIN = 32;
-const SCAN_REGEN = 14;
 const INTRO_TIME = 2.2;
 
 export class Game {
   readonly stage: StageDef;
+  readonly difficulty: Difficulty;
+  readonly mod: DifficultyMod;
   W = 1280;
   H = 720;
   unit = 1;
@@ -142,7 +140,18 @@ export class Game {
     this.rand = opts.rand ?? Math.random;
     this.hooks = opts.hooks ?? {};
     this.known = new Set(opts.known ?? []);
-    this.banner = { title: `STAGE ${stage.no}`, sub: stage.name, color: '#4de3ff', t: 0, life: INTRO_TIME };
+    this.difficulty = opts.difficulty ?? 'normal';
+    this.mod = DIFFICULTY[this.difficulty];
+    this.bombs = this.mod.bombs;
+    this.continues = this.mod.continues;
+    const hard = this.difficulty === 'hard';
+    this.banner = {
+      title: hard ? `STAGE ${stage.no} HARD` : `STAGE ${stage.no}`,
+      sub: stage.name,
+      color: hard ? '#ff5c7a' : '#4de3ff',
+      t: 0,
+      life: INTRO_TIME,
+    };
   }
 
   resize(W: number, H: number): void {
@@ -191,7 +200,7 @@ export class Game {
   }
 
   get tolerance(): number {
-    return this.touch ? 14 : 7;
+    return this.touch ? this.mod.touchTolerance : this.mod.tolerance;
   }
 
   get controllable(): boolean {
@@ -260,10 +269,10 @@ export class Game {
           this.sfx('guard');
           return;
         case 'fake':
-          this.penalty(px, py, ad.kind === 'overlay' ? 1 : 3);
+          this.penalty(px, py, ad.kind === 'overlay' ? 1 : this.mod.childrenFake);
           return;
         case 'body':
-          this.penalty(px, py, 1);
+          this.penalty(px, py, this.mod.childrenBody);
           return;
       }
     }
@@ -327,9 +336,9 @@ export class Game {
     // 使い切った直後は少し溜まるまで再起動しない
     this.scanning = this.scanWanted && canScan && (this.scanning ? this.scanEnergy > 0 : this.scanEnergy >= 8);
     if (this.scanning) {
-      this.scanEnergy = Math.max(0, this.scanEnergy - SCAN_DRAIN * dt);
+      this.scanEnergy = Math.max(0, this.scanEnergy - this.mod.scanDrain * dt);
       if (this.scanEnergy <= 0) this.scanning = false;
-    } else this.scanEnergy = Math.min(SCAN_MAX, this.scanEnergy + SCAN_REGEN * dt);
+    } else this.scanEnergy = Math.min(SCAN_MAX, this.scanEnergy + this.mod.scanRegen * dt);
 
     // 自機は照準を追う
     const follow = 1 - Math.exp(-10 * dt);
@@ -343,12 +352,12 @@ export class Game {
         break;
       case 'waves': {
         const progress = clamp(this.phaseTime / this.stage.duration, 0, 1);
-        this.spawnTick(dt, progress, this.stage.maxAds, 1);
+        this.spawnTick(dt, progress, this.stage.maxAds + this.mod.maxAdsBonus, 1);
         if (this.phaseTime >= this.stage.duration) this.startBoss();
         break;
       }
       case 'boss':
-        this.spawnTick(dt, 1, Math.max(2, this.stage.maxAds - 3), 1.9);
+        this.spawnTick(dt, 1, Math.max(2, this.stage.maxAds - 3) + this.mod.maxAdsBonus, 1.9);
         this.updateBoss(dt);
         break;
       case 'clear':
@@ -370,6 +379,7 @@ export class Game {
   private startBoss(): void {
     this.setPhase('boss');
     this.boss = createBoss(this.stage.boss, this.W / 2, this.bossY());
+    this.boss.spot = this.nextBossSpot(this.boss);
     this.banner = { title: 'WARNING', sub: `BOSS ― ${this.stage.boss.name}`, color: '#ff5c7a', t: 0, life: 2.4 };
     this.discover(this.stage.boss.id);
     this.sfx('warning');
@@ -379,7 +389,7 @@ export class Game {
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     const [a, b] = this.stage.interval;
-    this.spawnTimer = (a + (b - a) * progress) * slow * (0.8 + this.rand() * 0.4);
+    this.spawnTimer = (a + (b - a) * progress) * slow * this.mod.interval * (0.8 + this.rand() * 0.4);
     if (this.ads.length >= max) return;
     const elapsed = this.phase === 'waves' ? this.phaseTime : this.stage.duration;
     const hasOverlay = this.ads.some((ad) => ad.flat);
@@ -409,7 +419,9 @@ export class Game {
       ty: 0,
       sx: this.W / 2,
       sy: this.horizonY,
-      approach: 1.4 + this.rand() * 0.8,
+      approach: (1.4 + this.rand() * 0.8) * this.mod.approach,
+      countdown: this.mod.countdown,
+      decoy: this.mod.decoys,
       z,
       rot: near ? (this.rand() - 0.5) * 0.3 : 0,
       fieldW: this.W / this.unit,
@@ -532,8 +544,8 @@ export class Game {
             const near = Math.hypot(this.reticle.x - cx, this.reticle.y - cy) < 46 * this.unit;
             if (ad.warpTimer <= 0 || (near && ad.warpCd <= 0)) {
               ad.corner = (ad.corner + 1) % 4;
-              ad.warpTimer = 1.6;
-              ad.warpCd = 0.55;
+              ad.warpTimer = this.mod.warpEvery;
+              ad.warpCd = this.mod.warpCooldown;
             }
           }
           break;
@@ -546,7 +558,7 @@ export class Game {
             const dx = gx - ad.tx;
             const dy = gy - ad.ty;
             const d = Math.hypot(dx, dy);
-            const sp = 120 * this.unit * dt;
+            const sp = this.mod.trackSpeed * this.unit * dt;
             if (d > 1) {
               ad.tx += (dx / d) * Math.min(sp, d);
               ad.ty += (dy / d) * Math.min(sp, d);
@@ -573,6 +585,7 @@ export class Game {
     }
     if (this.boss && this.phase === 'boss' && this.boss.state !== 'dying') rate += 0.6;
     if (rate === 0) rate = -1.5;
+    else rate *= this.mod.occupancyRate;
     this.occupancy = clamp(this.occupancy + rate * dt, 0, 100);
     if (this.occupancy >= 100) this.gameOver();
   }
@@ -593,7 +606,7 @@ export class Game {
       case 'enter':
         if (b.timer <= 0) {
           b.state = 'countdown';
-          b.timer = BOSS_COUNTDOWN[b.phase];
+          b.timer = this.mod.bossCountdown[b.phase];
         }
         break;
       case 'countdown':
@@ -606,12 +619,14 @@ export class Game {
         break;
       case 'open': {
         b.openTime += dt;
-        const window = b.phase === 2 ? BOSS_LUNGE_WINDOW : 4.5;
-        if (b.phase === 2) b.zoom = 1 + Math.min(1, b.openTime / BOSS_LUNGE_WINDOW) * 0.22;
+        const lunge = b.phase === 2 || this.mod.bossLungeAll;
+        const window = lunge ? this.mod.bossLunge : this.mod.bossOpen;
+        if (lunge) b.zoom = 1 + Math.min(1, b.openTime / window) * 0.22;
         if (b.openTime >= window) {
           b.state = 'countdown';
-          b.timer = BOSS_COUNTDOWN[b.phase];
-          if (b.phase === 2) {
+          b.timer = this.mod.bossCountdown[b.phase];
+          b.spot = this.nextBossSpot(b);
+          if (lunge) {
             this.occupancy = clamp(this.occupancy + 10, 0, 100);
             this.float('ボスが迫ってきた！ +10%', this.W / 2, this.H * 0.75, '#ff5c7a', 22);
             this.shake = 0.6;
@@ -631,7 +646,8 @@ export class Game {
             this.sfx('clear');
           } else {
             b.state = 'countdown';
-            b.timer = BOSS_COUNTDOWN[b.phase];
+            b.timer = this.mod.bossCountdown[b.phase];
+            b.spot = this.nextBossSpot(b);
             b.zoom = 1;
           }
         }
@@ -650,9 +666,17 @@ export class Game {
     }
   }
 
+  /** 次に本物の×を出す場所。NORMAL はフェーズごとに固定、HARD は毎回ランダム（直前と同じ場所は避ける） */
+  private nextBossSpot(b: Boss): number {
+    if (!this.mod.bossRandomX) return b.phase;
+    let spot = Math.floor(this.rand() * BOSS_SPOTS);
+    if (spot === b.spot) spot = (spot + 1 + Math.floor(this.rand() * (BOSS_SPOTS - 1))) % BOSS_SPOTS;
+    return spot;
+  }
+
   private strike(ad: Ad, at: { x: number; y: number }): void {
-    const just = ad.xShownAt !== null && this.t - ad.xShownAt <= JUST_WINDOW;
-    const gained = strikeScore(this.combo, just);
+    const just = ad.xShownAt !== null && this.t - ad.xShownAt <= this.mod.justWindow;
+    const gained = Math.round(strikeScore(this.combo, just) * this.mod.scoreMult);
     this.score += gained;
     this.hits++;
     this.kills++;
@@ -671,8 +695,8 @@ export class Game {
   private strikeBoss(px: number, py: number): void {
     const b = this.boss;
     if (!b) return;
-    const just = b.xShownAt !== null && this.t - b.xShownAt <= JUST_WINDOW;
-    const gained = 1000 + strikeScore(this.combo, just);
+    const just = b.xShownAt !== null && this.t - b.xShownAt <= this.mod.justWindow;
+    const gained = Math.round((1000 + strikeScore(this.combo, just)) * this.mod.scoreMult);
     this.score += gained;
     this.hits++;
     if (just) this.justStrikes++;
@@ -690,21 +714,21 @@ export class Game {
     const prev = this.combo;
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
-    const bombs = bombsAfterCombo(this.bombs, prev, this.combo);
+    const bombs = bombsAfterCombo(this.bombs, prev, this.combo, this.mod.bombEvery);
     if (bombs > this.bombs) this.float('ADBLOCKボム +1', this.W - 140 * this.unit, this.H - 120 * this.unit, '#4de3ff', 16);
     this.bombs = bombs;
   }
 
   private penalty(px: number, py: number, children: number): void {
     this.misclicks++;
-    this.score = applyPenalty(this.score);
+    this.score = applyPenalty(this.score, this.mod.penaltyScore);
     this.combo = 0;
-    this.occupancy = clamp(this.occupancy + PENALTY_OCCUPANCY, 0, 100);
+    this.occupancy = clamp(this.occupancy + this.mod.penaltyOccupancy, 0, 100);
     this.lock = 0.7;
     this.penaltyWin = 1.0;
     this.flash = 1;
     this.shake = 0.5;
-    this.float('誤クリック！ −500', px, py - 10, '#ff5c7a', 22);
+    this.float(`誤クリック！ −${this.mod.penaltyScore}`, px, py - 10, '#ff5c7a', 22);
     this.sfx('penalty');
     const kinds = this.stage.pool.map((r) => r.kind).filter((k) => k !== 'overlay' && k !== 'cookie');
     const choices: AdKind[] = kinds.length ? kinds : ['tiny'];

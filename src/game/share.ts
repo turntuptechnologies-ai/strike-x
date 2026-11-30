@@ -10,6 +10,7 @@ export interface ClearShare {
   score: number;
   misclicks: number;
   title: string;
+  hard?: boolean;
 }
 
 export interface GameOverShare {
@@ -18,12 +19,13 @@ export interface GameOverShare {
   kills: number;
   misclicks: number;
   score: number;
+  hard?: boolean;
 }
 
 /** クリア時の投稿本文（URL・ハッシュタグは含めない） */
 export function shareText(s: ClearShare): string {
   return [
-    `STRIKE X ― STAGE ${s.stageNo} ${s.stageName} をランク${s.rank}でクリア！`,
+    `STRIKE X ― STAGE ${s.stageNo} ${s.stageName}${s.hard ? '【HARD】' : ''} をランク${s.rank}でクリア！`,
     `スコア ${s.score} ／ 誤クリック ${s.misclicks}回`,
     `称号「${s.title}」`,
   ].join('\n');
@@ -32,7 +34,7 @@ export function shareText(s: ClearShare): string {
 /** ゲームオーバー時の投稿本文（URL・ハッシュタグは含めない） */
 export function gameOverText(s: GameOverShare): string {
   return [
-    `STRIKE X ― STAGE ${s.stageNo} ${s.stageName} で画面が広告に埋め尽くされました…`,
+    `STRIKE X ― STAGE ${s.stageNo} ${s.stageName}${s.hard ? '【HARD】' : ''} で画面が広告に埋め尽くされました…`,
     `撃墜 ${s.kills} ／ 誤クリック ${s.misclicks}回 ／ スコア ${s.score}`,
     '本物の×、見抜けますか？',
   ].join('\n');
