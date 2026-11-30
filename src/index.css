@@ -140,6 +140,25 @@ p {
   font-size: 15px;
   padding: 6px 16px;
 }
+.btn-x {
+  background: #000;
+  border-color: #e8ecff;
+  color: #fff;
+}
+.btn-x .x-logo {
+  flex: 0 0 auto;
+}
+.btn-x:hover {
+  background: #1a1a1a;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .btn:disabled {
   opacity: 0.4;
 }
