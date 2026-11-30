@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import type { Go } from '../App';
+import { ENEMIES, STAGES, stageById } from '../game/config';
+import { accuracy, nextStage, titleFor } from '../game/rules';
+import type { SaveData } from '../game/save';
+import type { AdKind, Rank, RunStats, StageId } from '../game/types';
+
+interface Props {
+  stage: StageId;
+  stats: RunStats;
+  rank: Rank;
+  newBest: boolean;
+  discovered: string[];
+  save: SaveData;
+  go: Go;
+  play: (s: StageId) => void;
+}
+
+function discoveredName(key: string): string {
+  if (key in ENEMIES) {
+    const e = ENEMIES[key as AdKind];
+    return `No.${e.no} ${e.name}`;
+  }
+  const s = STAGES.find((st) => st.boss.id === key);
+  return s ? `BOSS ${s.boss.name}` : key;
+}
+
+export function Result({ stage, stats, rank, newBest, discovered, save, go, play }: Props) {
+  const st = stageById(stage);
+  const { title, note } = titleFor(rank, stats);
+  const next = nextStage(stage, save.cleared);
+  const [shared, setShared] = useState('');
+  const rows = [
+    { label: '撃墜した広告', value: String(stats.kills), color: '#ffffff' },
+    { label: '本物の×命中率', value: `${Math.round(accuracy(stats) * 100)}%`, color: '#4de3ff' },
+    { label: '誤クリック', value: String(stats.misclicks), color: '#ff5c7a' },
+    { label: '最大STRIKE COMBO', value: `×${stats.maxCombo}`, color: '#ffcc00' },
+    { label: '最終画面占有率', value: `${stats.occupancy}%`, color: '#b6ff5c' },
+  ];
+
+  const share = async () => {
+    const text = `STRIKE X ― STAGE ${st.no} ${st.name} をランク${rank}でクリア！ スコア ${stats.score} ／ 誤クリック ${stats.misclicks} 回。称号「${title}」`;
+    const url = window.location.href.split('#')[0];
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'STRIKE X', text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setShared('結果をコピーしました');
+    } catch {
+      setShared('共有できませんでした');
+    }
+  };
+
+  return (
+    <main className="screen result">
+      <div className="result-main">
+        <p className="result-stage">
+          STAGE {st.no}　{st.name}
+        </p>
+        <h1 className="pix result-title">STAGE CLEAR</h1>
+        <div className="result-rows">
+          {rows.map((r) => (
+            <div key={r.label} className="result-row">
+              <span>{r.label}</span>
+              <span className="pix" style={{ color: r.color }}>
+                {r.value}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="result-total">
+          <span>TOTAL SCORE{newBest && <span className="badge">NEW BEST</span>}</span>
+          <span className="pix score-c">{String(stats.score).padStart(7, '0')}</span>
+        </div>
+      </div>
+      <div className="result-side">
+        <div className="rank-box">
+          <div className="muted small">RANK</div>
+          <div className="pix rank-letter">{rank}</div>
+          <div className="rank-title">称号：{title}</div>
+          <div className="small center">{note}</div>
+        </div>
+        {discovered.length > 0 && (
+          <div className="discover">
+            新しい敵を発見：
+            {discovered.map((d) => (
+              <div key={d}>{discoveredName(d)} ― 図鑑に登録しました</div>
+            ))}
+          </div>
+        )}
+        <div className="stack result-actions">
+          {next ? (
+            <button type="button" className="btn primary center-text" autoFocus onClick={() => play(next)}>
+              次のステージへ ▶
+            </button>
+          ) : (
+            <button type="button" className="btn primary center-text" autoFocus onClick={() => go({ name: 'stages' })}>
+              ルートマップへ ▶
+            </button>
+          )}
+          <div className="row-gap">
+            <button type="button" className="btn center-text grow" onClick={() => play(stage)}>
+              リトライ
+            </button>
+            <button type="button" className="btn center-text grow" onClick={share}>
+              結果をシェア
+            </button>
+          </div>
+          <button type="button" className="btn center-text" onClick={() => go({ name: 'stages', focus: stage })}>
+            ルートマップ
+          </button>
+          {shared && (
+            <p className="small muted" role="status">
+              {shared}
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
