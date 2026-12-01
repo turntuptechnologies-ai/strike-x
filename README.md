@@ -27,12 +27,14 @@ Vite + React + TypeScript。ゲーム本体は Canvas 2D（`src/game/`）、メ�
 
 ## Development
 
+パッケージマネージャーは pnpm（版は `package.json` の `packageManager` で固定）。公開から3日たっていない版は入れない・依存のインストール時スクリプトは実行しない設定を `pnpm-workspace.yaml` に書いている。
+
 ```sh
-npm ci
-npm run dev        # 開発サーバー
-npm test           # Vitest（ルール・当たり判定・ゲーム進行）
-npm run typecheck
-npm run build      # dist/ に出力
+pnpm install
+pnpm dev           # 開発サーバー
+pnpm test          # Vitest（ルール・当たり判定・ゲーム進行）
+pnpm typecheck
+pnpm build         # dist/ に出力
 ```
 
 URL に `?debug` を付けるとプレイ中のゲーム状態を `window.__strikeX` に公開する（動作確認用）。

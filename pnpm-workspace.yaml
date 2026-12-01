@@ -1,0 +1,16 @@
+# pnpm 設定（サプライチェーン対策）
+# 単一パッケージだが、pnpm 10/11 では pnpm 固有の設定はここに置く。
+
+# 公開からこの分数が経っていない版はインストールしない（3日）。
+# 悪意のある版の多くは公開後数時間〜数日で見つかって取り下げられるため、その期間を避ける。
+# Dependabot の cooldown（.github/dependabot.yml）と同じ日数にそろえている。
+minimumReleaseAge: 4320
+
+# 型定義パッケージは実行コードを含まないため除外する。
+minimumReleaseAgeExclude:
+  - '@types/*'
+
+# インストール時のライフサイクルスクリプト（postinstall 等）を実行してよい依存の許可リスト。
+# このリポジトリにはビルドスクリプトが必要な依存が無いため、空にして「一切実行しない」を固定する。
+# 必要な依存を入れたときは `pnpm approve-builds` で中身を確かめてから追記する。
+onlyBuiltDependencies: []
