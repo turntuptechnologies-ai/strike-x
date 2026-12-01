@@ -1,9 +1,13 @@
 version: 2
 updates:
+  # pnpm も package-ecosystem は npm（pnpm-lock.yaml を見て pnpm で更新する）
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    # 公開から3日たった版だけ提案する（pnpm-workspace.yaml の minimumReleaseAge と同じ）
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
     groups:
       dev-dependencies:
@@ -12,3 +16,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3

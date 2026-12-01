@@ -13,12 +13,15 @@
 ## コマンド
 
 ```sh
-npm ci
-npm run dev
-npm run typecheck
-npm test
-npm run build
+pnpm install
+pnpm dev
+pnpm typecheck
+pnpm test
+pnpm build
 ```
+
+- パッケージマネージャーは pnpm。npm / yarn は使わない（`package-lock.json` を作らない）。
+- `pnpm-workspace.yaml` の `minimumReleaseAge`（3日）と `onlyBuiltDependencies`（空）はサプライチェーン対策。インストール時スクリプトが必要な依存を足すときは、`pnpm approve-builds` で中身を確かめてから許可リストに追加する。
 
 ## 構成
 
